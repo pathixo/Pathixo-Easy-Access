@@ -46,3 +46,10 @@
   - `6-Mo Vakxo Pro`: 0% probability weight (teaser slot; mathematically cannot be selected by `spin_wheel` function or dev store).
   - Discount vouchers adjusted (`20% Dev`: 15%, `50% Cloud`: 10%, `30% Vakxo`: 15%).
 - **Verification**: `npm run typecheck`, `next lint`, and `npm run build` all pass with 0 errors.
+
+---
+
+## ✨ Vakxo-Synced Showcase Redesign (Updated)
+- **Vakxo Visual Sync**: Replaced glowing dark-mode neon blurs with `vakxo.pathixo.com`'s architectural neo-brutalist theme (`#121212` charcoal, `#ffffff` white bands, `#000000` solid dividers & offset shadows, flat `#ccff00` Volt accents, `Ranchers` display headings, `Space Mono` labels, and `Plus Jakarta Sans` readable copy) plus desktop right vertical rail (`xl+`).
+- **WCAG 2.2 Accessibility & Mobile Optimization**: Enforced high-contrast ink tokens (`>= 7:1` across white, charcoal, volt, and black surfaces), `>= 44px–54px` touch targets, `16px` (`text-base`) inputs to prevent iOS Safari zoom, dual-color `focus-visible` outlines, `aria-live` announcements, `prefers-reduced-motion` support, and a sharp mobile sticky bottom dock (`Spin & Win` + `Demo`).
+- **Event Reusability & Dynamic DB Products**: `/` (`src/app/page.tsx`) loads active showcase items server-side from Supabase `products` (`src/lib/products.ts`) with URL sanitization, exposes `InquiryModal` directly from the hub, supports `NEXT_PUBLIC_EVENT_NAME`, `NEXT_PUBLIC_EVENT_LOCATION`, and `NEXT_PUBLIC_CAMPAIGN_ID` overrides, and updated `supabase/seed.sql` for `kroc-pdf` (`https://www.krocpdf.app`).

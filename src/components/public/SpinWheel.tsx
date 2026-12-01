@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import confetti from "canvas-confetti";
+import { useUtm } from "@/lib/hooks/useUtm";
+import { siteConfig } from "@/config/site";
 import {
   Sparkles,
   Copy,
@@ -44,28 +46,24 @@ interface RewardSummary {
   display_label?: string | null;
 }
 
-// Visual style palette. Segments are built from the rewards that are actually
-// active in the database, so the wheel can never show a prize the server will
-// not award (or award a prize that is not on the wheel).
-// Visual style palette. Segments alternate cleanly between Cyber Lime and Dark Carbon
-// so the wheel looks symmetrical, balanced, and readable.
+// High-contrast Vakxo alternating slice palette (#ccff00 / #000000)
 const SEGMENT_STYLES = [
-  { color: "#ccff00", text: "#0a0b0c" }, // 0: Lime
-  { color: "#16191d", text: "#f4f4f5" }, // 1: Dark Carbon
-  { color: "#ccff00", text: "#0a0b0c" }, // 2: Lime
-  { color: "#16191d", text: "#f4f4f5" }, // 3: Dark Carbon
-  { color: "#ccff00", text: "#0a0b0c" }, // 4: Lime
-  { color: "#16191d", text: "#f4f4f5" }, // 5: Dark Carbon
-  { color: "#ccff00", text: "#0a0b0c" }, // 6: Lime
-  { color: "#16191d", text: "#f4f4f5" }, // 7: Dark Carbon
+  { color: "#ccff00", text: "#000000" },
+  { color: "#000000", text: "#ffffff" },
+  { color: "#ccff00", text: "#000000" },
+  { color: "#000000", text: "#ffffff" },
+  { color: "#ccff00", text: "#000000" },
+  { color: "#000000", text: "#ffffff" },
+  { color: "#ccff00", text: "#000000" },
+  { color: "#000000", text: "#ffffff" },
 ];
 
 const FALLBACK_REWARDS: RewardSummary[] = [
   { slug: "vakxo-1-year", name: "1-Year Vakxo Pro Subscription", display_label: "1-Yr Vakxo" },
   { slug: "vakxo-1-month", name: "1-Month Vakxo Pro Access", display_label: "1-Mo Vakxo" },
   { slug: "discount-30-vakxo", name: "30% Off Vakxo Annual Plan", display_label: "30% Vakxo" },
-  { slug: "discount-20-vakxo", name: "20% Off Vakxo Pro Subscription", display_label: "20% Vakxo" },
-  { slug: "discount-50-krocpdf", name: "50% Off krocPDF Pro Access", display_label: "50% kroc" },
+  { slug: "discount-20-dev", name: "20% Off Custom Engineering Milestone", display_label: "20% Dev" },
+  { slug: "discount-50-cloud", name: "50% Off Cloud & DevOps Setup", display_label: "50% Cloud" },
   { slug: "krocpdf-6-month", name: "6-Month krocPDF Pro Access", display_label: "6M krocPDF" },
   { slug: "extended-trial-3mo", name: "3-Month krocPDF Team Pass", display_label: "3M krocPDF" },
   { slug: "vakxo-6-month", name: "6-Month Vakxo Pro Subscription", display_label: "6-Mo Vakxo" },
@@ -82,6 +80,7 @@ function toWheelSegments(rewards: RewardSummary[]): WheelSegment[] {
 const FALLBACK_SEGMENTS = toWheelSegments(FALLBACK_REWARDS);
 
 export function SpinWheel() {
+  const utm = useUtm();
   const [isSpinning, setIsSpinning] = useState(false);
   const [unauthorized, setUnauthorized] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -89,16 +88,18 @@ export function SpinWheel() {
   const [reward, setReward] = useState<RewardData | null>(null);
   const [copied, setCopied] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [segments, setSegments] = useState<WheelSegment[]>(FALLBACK_SEGMENTS);
 
-  // Quick Inline Registration State for direct /spin visitors
   const [regName, setRegName] = useState("");
   const [regMobile, setRegMobile] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regConsent, setRegConsent] = useState(true);
   const [isRegistering, setIsRegistering] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
-  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState(
+    process.env.NODE_ENV !== "production" ? "1x00000000000000000000AA" : ""
+  );
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -106,14 +107,25 @@ export function SpinWheel() {
   const segmentsRef = useRef<WheelSegment[]>(FALLBACK_SEGMENTS);
 
   useEffect(() => {
-    const saved = localStorage.getItem("px_wheel_muted");
-    if (saved === "true") setIsMuted(true);
+    try {
+      const saved = localStorage.getItem("px_wheel_muted");
+      if (saved === "true") setIsMuted(true);
+    } catch {
+      // Safe ignore
+    }
+    if (typeof window !== "undefined" && window.matchMedia) {
+      setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
   }, []);
 
   const toggleSound = () => {
     setIsMuted((prev) => {
       const next = !prev;
-      localStorage.setItem("px_wheel_muted", String(next));
+      try {
+        localStorage.setItem("px_wheel_muted", String(next));
+      } catch {
+        // Safe ignore
+      }
       return next;
     });
   };
@@ -177,12 +189,10 @@ export function SpinWheel() {
     }
   };
 
-  // Keep the latest segment list available to the async spin handler.
   useEffect(() => {
     segmentsRef.current = segments;
   }, [segments]);
 
-  // Load the active prize list so the wheel matches the server's real pool.
   useEffect(() => {
     let cancelled = false;
 
@@ -200,7 +210,7 @@ export function SpinWheel() {
           setSegments(toWheelSegments(json.data as RewardSummary[]));
         }
       } catch {
-        // Keep the fallback wheel visible.
+        // Keep fallback wheel visible
       }
     }
 
@@ -210,9 +220,6 @@ export function SpinWheel() {
     };
   }, []);
 
-  // Background check for an existing reward or visitor session.
-  // The wheel stays visible while this runs; only a confirmed missing session
-  // reveals the inline registration form.
   useEffect(() => {
     async function checkExisting() {
       try {
@@ -223,7 +230,6 @@ export function SpinWheel() {
           return;
         }
 
-        // Valid session, but this visitor has not spun yet.
         if (res.status === 404) {
           setUnauthorized(false);
           return;
@@ -235,10 +241,10 @@ export function SpinWheel() {
           setReward({
             spin_id: d.spin_id,
             reward_id: d.reward?.id,
-            reward_name: d.reward?.name || "Exclusive Expo Voucher",
+            reward_name: d.reward?.name || "Event Reward Voucher",
             display_label: d.reward?.display_label || d.reward?.name,
-            reward_slug: d.reward?.slug || "vip-expo-pass",
-            reward_type: d.reward?.reward_type || "no_prize",
+            reward_slug: d.reward?.slug || "vakxo-1-month",
+            reward_type: d.reward?.reward_type || "credit",
             reward_description: d.reward?.description || "Thank you for visiting Pathixo!",
             reward_code: d.reward_code,
             expires_at: d.expires_at,
@@ -250,8 +256,6 @@ export function SpinWheel() {
           return;
         }
 
-        // Do not leave the visitor with a dead wheel when the status check
-        // fails. Showing the pass form gives them a recoverable next step.
         setUnauthorized(true);
         setErrorMessage(
           json?.error?.message ||
@@ -266,17 +270,21 @@ export function SpinWheel() {
     checkExisting();
   }, []);
 
-  // Core spin execution engine
   const executeSpin = async () => {
     if (isSpinning || reward) return;
 
     setIsSpinning(true);
     setErrorMessage(null);
 
-    let idempotencyKey = sessionStorage.getItem("px_spin_idempotency");
-    if (!idempotencyKey) {
+    let idempotencyKey: string | null = null;
+    try {
+      idempotencyKey = sessionStorage.getItem("px_spin_idempotency");
+      if (!idempotencyKey) {
+        idempotencyKey = `spin_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+        sessionStorage.setItem("px_spin_idempotency", idempotencyKey);
+      }
+    } catch {
       idempotencyKey = `spin_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-      sessionStorage.setItem("px_spin_idempotency", idempotencyKey);
     }
 
     try {
@@ -293,9 +301,9 @@ export function SpinWheel() {
         setIsSpinning(false);
         const card = document.getElementById("spin-pass-card");
         if (card) {
-          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
         }
-        setErrorMessage("Please enter your details below to unlock your guaranteed spin!");
+        setErrorMessage("Please enter your details below to unlock your guaranteed spin.");
         return;
       }
 
@@ -311,9 +319,6 @@ export function SpinWheel() {
       let wheelSegments = segmentsRef.current;
       let targetIndex = wheelSegments.findIndex((s) => s.slug === outcome.reward_slug);
 
-      // Defensive: if an admin activated a brand-new prize after this page
-      // loaded, add it to the wheel before animating so the pointer still
-      // lands on the reward the server actually awarded.
       if (targetIndex === -1) {
         wheelSegments = [
           ...wheelSegments,
@@ -331,40 +336,51 @@ export function SpinWheel() {
 
       const segmentAngle = 360 / wheelSegments.length;
       const segmentCenter = targetIndex * segmentAngle + segmentAngle / 2;
-      const totalTurns = 5;
+      const totalTurns = reducedMotion ? 1 : 5;
       const targetDegree = totalTurns * 360 + (360 - segmentCenter);
 
       setRotation(targetDegree);
 
-      let tickCount = 0;
-      const totalTicks = 35;
-      const tick = () => {
-        playTickSound();
-        tickCount++;
-        if (tickCount < totalTicks) {
-          const delay = 60 + Math.pow(tickCount / totalTicks, 2) * 200;
-          tickIntervalRef.current = setTimeout(tick, delay);
-        }
-      };
-      tick();
+      if (!reducedMotion) {
+        let tickCount = 0;
+        const totalTicks = 35;
+        const tick = () => {
+          playTickSound();
+          tickCount++;
+          if (tickCount < totalTicks) {
+            const delay = 60 + Math.pow(tickCount / totalTicks, 2) * 200;
+            tickIntervalRef.current = setTimeout(tick, delay);
+          }
+        };
+        tick();
+      }
+
+      const spinDurationMs = reducedMotion ? 600 : 4500;
+      const revealDelayMs = reducedMotion ? 200 : 900;
 
       setTimeout(() => {
         if (tickIntervalRef.current) clearTimeout(tickIntervalRef.current);
         playVictoryChime();
 
-        confetti({
-          particleCount: 130,
-          spread: 80,
-          origin: { y: 0.55 },
-          colors: ["#ccff00", "#ffffff", "#38bdf8"],
-        });
+        if (!reducedMotion) {
+          confetti({
+            particleCount: 110,
+            spread: 75,
+            origin: { y: 0.55 },
+            colors: ["#ccff00", "#ffffff", "#000000"],
+          });
+        }
 
         setTimeout(() => {
           setIsSpinning(false);
           setReward(outcome);
-          sessionStorage.removeItem("px_spin_idempotency");
-        }, 900);
-      }, 4500);
+          try {
+            sessionStorage.removeItem("px_spin_idempotency");
+          } catch {
+            // Safe ignore
+          }
+        }, revealDelayMs);
+      }, spinDurationMs);
     } catch {
       if (tickIntervalRef.current) clearTimeout(tickIntervalRef.current);
       setErrorMessage("Network timeout while spinning. Tap Spin again to retry.");
@@ -372,21 +388,19 @@ export function SpinWheel() {
     }
   };
 
-  // Click on the center circular SPIN button
   const handleCenterSpinClick = () => {
     if (unauthorized) {
       const el = document.getElementById("spin-reg-name");
       if (el) {
         el.focus();
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
       }
-      setErrorMessage("Please fill your name & mobile below to unlock your spin!");
+      setErrorMessage("Please fill in your name, mobile, and email below to spin.");
       return;
     }
     executeSpin();
   };
 
-  // Quick 3-field inline registration (Directly unlocks & spins)
   const handleQuickRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsRegistering(true);
@@ -400,7 +414,7 @@ export function SpinWheel() {
     }
 
     if (!regConsent) {
-      setRegError("Please consent to the privacy policy to proceed.");
+      setRegError("Please agree to the privacy consent to proceed.");
       setIsRegistering(false);
       return;
     }
@@ -426,9 +440,11 @@ export function SpinWheel() {
           privacy_consent: true,
           turnstile_token: token,
           interested_product: "all",
-          utm_source: "booth_spin_kiosk",
-          utm_medium: "lucky_draw",
-          utm_campaign: "meerut_expo_2026",
+          utm_source: utm.utm_source || "event_spin_kiosk",
+          utm_medium: utm.utm_medium || "lucky_draw",
+          utm_campaign: utm.utm_campaign || siteConfig.expo.campaignId,
+          utm_term: utm.utm_term,
+          utm_content: utm.utm_content,
         }),
       });
 
@@ -436,13 +452,11 @@ export function SpinWheel() {
       if (!res.ok || !json.ok) {
         setRegError(json?.error?.message || "Registration failed. Please check your details.");
         setIsRegistering(false);
-        // Turnstile tokens are single-use; request a fresh one for the retry.
         setTurnstileToken("");
         setTurnstileResetKey((key) => key + 1);
         return;
       }
 
-      // If returning visitor who has already spun, display previous winning voucher
       if (json.data?.already_spun && json.data?.spin) {
         const s = json.data.spin;
         setReward({
@@ -450,8 +464,8 @@ export function SpinWheel() {
           reward_id: s.reward_id || "existing",
           reward_name: s.reward_name,
           display_label: s.display_label || s.reward_name,
-          reward_slug: s.reward_slug || "vip-expo-pass",
-          reward_type: s.reward_type || "no_prize",
+          reward_slug: s.reward_slug || "vakxo-1-month",
+          reward_type: s.reward_type || "credit",
           reward_description: s.reward_description,
           reward_code: s.reward_code,
           expires_at: s.expires_at,
@@ -463,11 +477,8 @@ export function SpinWheel() {
         return;
       }
 
-      // Successful new registration (signed cookie set on response)
       setUnauthorized(false);
       setIsRegistering(false);
-
-      // Automatically trigger the spin!
       executeSpin();
     } catch {
       setRegError("Network error. Please try again.");
@@ -499,68 +510,80 @@ export function SpinWheel() {
     }
   };
 
+  const inputClass =
+    "mt-1.5 h-12 w-full border-2 border-black bg-white px-3.5 text-base font-medium text-black placeholder-slate-500 focus:bg-neutral-50 focus:outline-none";
+
   return (
-    <div className="mx-auto max-w-md px-4 py-2 sm:px-6">
+    <div className="mx-auto w-full max-w-md py-2">
       {!reward ? (
         <div className="text-center">
-          {/* Sound Toggle Bar */}
-          <div className="flex items-center justify-between mb-3">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-              {"// 1 GUARANTEED PRIZE"}
+          {/* Status & Sound Toggle Bar */}
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center border-2 border-black bg-[#ccff00] px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-black shadow-s4">
+              1 Guaranteed Prize
             </span>
             <button
+              type="button"
               onClick={toggleSound}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-[#141619] px-2.5 font-mono text-[11px] text-neutral-300 hover:border-[#ccff00]/50 transition"
+              aria-pressed={isMuted}
+              aria-label={isMuted ? "Unmute sound effects" : "Mute sound effects"}
+              className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-2 border-2 border-black bg-white px-3.5 font-mono text-xs font-bold uppercase text-black shadow-s4 transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
             >
               {isMuted ? (
                 <>
-                  <VolumeX className="h-3.5 w-3.5 text-neutral-500" />
-                  <span className="text-neutral-500">MUTED</span>
+                  <VolumeX className="h-4 w-4 text-slate-700" aria-hidden="true" />
+                  <span>Muted</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-3.5 w-3.5 text-[#ccff00]" />
-                  <span className="text-[#ccff00]">SFX ON</span>
+                  <Volume2 className="h-4 w-4 text-black" aria-hidden="true" />
+                  <span>SFX On</span>
                 </>
               )}
             </button>
           </div>
 
-          <h1 className="text-3xl font-black uppercase tracking-tight text-white sm:text-4xl">
-            SPIN & WIN <span className="text-[#ccff00]">REWARDS</span>
+          <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-white sm:text-5xl">
+            SPIN &amp; WIN <span className="text-[#ccff00]">REWARDS</span>
           </h1>
-          <p className="mt-1.5 font-mono text-xs text-neutral-400">
+          <p className="mt-2 font-sans text-sm text-neutral-200">
             {unauthorized
-              ? "Enter your details below to unlock your guaranteed turn."
-              : "Tap the center SPIN button to claim your exclusive expo voucher."}
+              ? "Register your visitor pass below to unlock your guaranteed turn."
+              : "Tap the center SPIN button to claim your exclusive voucher."}
           </p>
 
           {errorMessage && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 font-mono text-xs text-red-300">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mt-4 flex items-center gap-2 border-2 border-black bg-red-100 p-3 text-left font-sans text-xs font-semibold text-red-900 shadow-s4"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          {/* Cyber Lime & Stealth Carbon Wheel Container - ALWAYS VISIBLE */}
-          <div className="relative mx-auto mt-7 flex h-[310px] w-[310px] items-center justify-center select-none">
-            {/* Top Cyber Lime Pointer */}
-            <div className="absolute -top-3.5 z-20 flex flex-col items-center">
-              <div className="h-0 w-0 border-x-[10px] border-x-transparent border-t-[20px] border-t-[#ccff00] drop-shadow-[0_2px_8px_rgba(204,255,0,0.6)]" />
+          {/* Vakxo Graphic Wheel */}
+          <div className="relative mx-auto mt-7 flex h-[310px] w-[310px] select-none items-center justify-center">
+            {/* Pointer Arrow */}
+            <div aria-hidden="true" className="absolute -top-3 z-20 flex flex-col items-center">
+              <div className="h-0 w-0 border-x-[12px] border-x-transparent border-t-[22px] border-t-[#ccff00]" />
             </div>
 
-            {/* Rotating Wheel Body */}
+            {/* Rotating Wheel Disc */}
             <div
               style={{
                 transform: `rotate(${rotation}deg)`,
                 transition: isSpinning
-                  ? "transform 4.5s cubic-bezier(0.12, 0.95, 0.22, 1.0)"
+                  ? reducedMotion
+                    ? "transform 0.6s ease-out"
+                    : "transform 4.5s cubic-bezier(0.12, 0.95, 0.22, 1.0)"
                   : "none",
                 willChange: "transform",
               }}
-              className="h-[300px] w-[300px] rounded-full border-4 border-[#ccff00]/60 shadow-[0_0_30px_rgba(204,255,0,0.12)] relative overflow-hidden bg-[#101214]"
+              className="relative h-[300px] w-[300px] overflow-hidden rounded-full border-[6px] border-black bg-black ring-4 ring-white"
             >
-              <svg viewBox="0 0 100 100" className="h-full w-full">
+              <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
                 {segments.map((seg, i) => {
                   const angle = 360 / segments.length;
                   const startAngle = i * angle;
@@ -577,7 +600,7 @@ export function SpinWheel() {
 
                   return (
                     <g key={i}>
-                      <path d={pathData} fill={seg.color} stroke="#0a0b0c" strokeWidth="0.7" />
+                      <path d={pathData} fill={seg.color} stroke="#000000" strokeWidth="0.9" />
                       <text
                         x="50"
                         y="18"
@@ -601,52 +624,61 @@ export function SpinWheel() {
               </svg>
             </div>
 
-            {/* Center Tactile Cyber Lime Spin Button */}
+            {/* Center Spin Trigger */}
             <button
+              type="button"
               onClick={handleCenterSpinClick}
               disabled={isSpinning || isRegistering}
-              className="absolute z-30 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-black bg-[#ccff00] text-black shadow-cyber transition active:scale-95 hover:bg-[#d9ff33] disabled:opacity-80 cursor-pointer"
+              aria-label="Spin the lucky draw wheel"
+              className="absolute z-30 flex h-20 w-20 cursor-pointer flex-col items-center justify-center rounded-full border-4 border-black bg-[#ccff00] text-black shadow-s4 transition hover:bg-[#d8ff33] active:scale-95 disabled:opacity-80"
             >
-              <Sparkles className="h-4 w-4 text-black stroke-[2.5]" />
-              <span className="font-mono text-xs font-black uppercase tracking-wider">
+              <Sparkles className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+              <span className="mt-0.5 font-mono text-xs font-bold uppercase tracking-wider">
                 {isSpinning ? "..." : "SPIN"}
               </span>
             </button>
           </div>
 
-          {/* Quick Registration Form Card - displayed right below the wheel if user needs pass */}
+          {/* Crisp White Neo-Brutalist Pass Form */}
           {unauthorized && !isSpinning && (
             <div
               id="spin-pass-card"
-              className="mt-8 rounded-2xl border-2 border-[#252a31] bg-[#101214] p-5 text-left shadow-cyber transition hover:border-[#ccff00]/40 sm:p-6"
+              className="mt-8 border-4 border-black bg-white p-5 text-left text-black shadow-sv sm:p-6"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#ccff00]">
-                  {"// 1 GUARANTEED LUCKY DRAW"}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-slate-700">
+                  {"// VISITOR PASS REQUIRED"}
                 </span>
-                <span className="rounded-full bg-[#ccff00]/10 border border-[#ccff00]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#ccff00]">
-                  FREE ENTRY
+                <span className="border-2 border-black bg-[#ccff00] px-2.5 py-0.5 font-mono text-xs font-bold uppercase text-black">
+                  Free Entry
                 </span>
               </div>
 
-              <h2 className="mt-2 text-xl font-black uppercase tracking-tight text-white">
-                CLAIM PASS TO <span className="text-[#ccff00]">SPIN WHEEL</span>
+              <h2 className="mt-2 font-display text-3xl uppercase tracking-tight text-black">
+                CLAIM PASS TO SPIN
               </h2>
-              <p className="mt-1 font-mono text-xs text-neutral-400">
-                Enter your details to generate your digital stall pass and immediately spin.
+              <p className="mt-1 font-sans text-xs font-medium text-slate-700">
+                Enter your details to issue your pass and immediately spin the wheel.
               </p>
 
-              <form onSubmit={handleQuickRegister} className="mt-4 space-y-3 font-mono">
+              <form onSubmit={handleQuickRegister} className="mt-4 space-y-3.5">
                 {regError && (
-                  <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className="flex items-center gap-2 border-2 border-black bg-red-100 p-3 text-xs font-semibold text-red-900"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     <span>{regError}</span>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-300">
-                    Full Name *
+                  <label
+                    htmlFor="spin-reg-name"
+                    className="block font-mono text-xs font-bold uppercase text-black"
+                  >
+                    Full Name <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="spin-reg-name"
@@ -655,57 +687,67 @@ export function SpinWheel() {
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="e.g. Rahul Sharma"
-                    className="mt-1 h-11 w-full rounded-xl border border-[#252a31] bg-[#0c0d0e] px-3.5 text-sm font-semibold text-white placeholder-neutral-600 focus:border-[#ccff00] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-300">
-                    WhatsApp / Mobile Number *
+                  <label
+                    htmlFor="spin-reg-mobile"
+                    className="block font-mono text-xs font-bold uppercase text-black"
+                  >
+                    WhatsApp / Mobile Number <span aria-hidden="true">*</span>
                   </label>
-                  <div className="mt-1 flex">
-                    <span className="inline-flex h-11 items-center rounded-l-xl border border-r-0 border-[#252a31] bg-[#141619] px-3 text-xs font-bold text-neutral-400">
+                  <div className="mt-1.5 flex">
+                    <span className="inline-flex h-12 items-center border-2 border-r-0 border-black bg-black px-3 font-mono text-xs font-bold text-[#ccff00]">
                       +91
                     </span>
                     <input
+                      id="spin-reg-mobile"
                       type="tel"
                       required
                       maxLength={10}
                       value={regMobile}
                       onChange={(e) => setRegMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
                       placeholder="9876543210"
-                      className="h-11 flex-1 rounded-r-xl border border-[#252a31] bg-[#0c0d0e] px-3.5 text-sm font-semibold tracking-wider text-white placeholder-neutral-600 focus:border-[#ccff00] focus:outline-none"
+                      className="h-12 flex-1 border-2 border-black bg-white px-3.5 font-mono text-base font-bold tracking-wider text-black placeholder-slate-500 focus:bg-neutral-50 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-300">
-                    Email Address *
+                  <label
+                    htmlFor="spin-reg-email"
+                    className="block font-mono text-xs font-bold uppercase text-black"
+                  >
+                    Email Address <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="spin-reg-email"
                     type="email"
                     required
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder="rahul@company.com"
-                    className="mt-1 h-11 w-full rounded-xl border border-[#252a31] bg-[#0c0d0e] px-3.5 text-sm font-semibold text-white placeholder-neutral-600 focus:border-[#ccff00] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
 
-                <div className="pt-1">
-                  <label className="flex items-start gap-2.5 cursor-pointer text-[10px] text-neutral-400 leading-snug">
-                    <input
-                      type="checkbox"
-                      checked={regConsent}
-                      onChange={(e) => setRegConsent(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#252a31] bg-[#0c0d0e] accent-[#ccff00]"
-                    />
-                    <span>
-                      I agree to receive my prize voucher code via email under the DPDP Act 2023.
-                    </span>
-                  </label>
-                </div>
+                <label
+                  htmlFor="spin-reg-consent"
+                  className="flex min-h-[44px] cursor-pointer items-start gap-2.5 pt-1 text-xs font-medium leading-snug text-slate-700"
+                >
+                  <input
+                    id="spin-reg-consent"
+                    type="checkbox"
+                    checked={regConsent}
+                    onChange={(e) => setRegConsent(e.target.checked)}
+                    className="mt-0.5 h-5 w-5 shrink-0 border-2 border-black accent-black"
+                  />
+                  <span>
+                    I agree to receive my prize voucher code via email under the DPDP Act 2023.
+                  </span>
+                </label>
 
                 <TurnstileWidget
                   onVerify={setTurnstileToken}
@@ -719,17 +761,17 @@ export function SpinWheel() {
                     isRegistering ||
                     (!turnstileToken && process.env.NODE_ENV === "production")
                   }
-                  className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-black bg-[#ccff00] text-sm font-black uppercase text-black shadow-cyber hover:bg-[#d9ff33] active:translate-y-0.5 active:shadow-none transition disabled:opacity-50 cursor-pointer"
+                  className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 border-4 border-black bg-[#ccff00] font-mono text-sm font-bold uppercase text-black shadow-sb transition hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none disabled:opacity-50"
                 >
                   {isRegistering ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin text-black" />
-                      <span>UNLOCKING & SPINNING...</span>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Unlocking &amp; Spinning...</span>
                     </>
                   ) : (
                     <>
-                      <span>UNLOCK & SPIN WHEEL NOW</span>
-                      <ArrowRight className="h-4 w-4 stroke-[3]" />
+                      <span>Unlock &amp; Spin Wheel</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </>
                   )}
                 </button>
@@ -738,55 +780,58 @@ export function SpinWheel() {
           )}
         </div>
       ) : (
-        /* Cyber Voucher Reward Card */
-        <div className="rounded-2xl border-2 border-[#ccff00]/40 bg-[#101214] p-6 text-center shadow-cyber sm:p-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border-2 border-black bg-[#ccff00] text-black shadow-cyber-sm">
-            <Gift className="h-7 w-7 stroke-[2.5]" />
+        /* Crisp White Neo-Brutalist Reward Voucher Card */
+        <div className="border-4 border-black bg-white p-6 text-center text-black shadow-sv-lg sm:p-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center border-2 border-black bg-black text-[#ccff00]">
+            <Gift className="h-7 w-7" aria-hidden="true" />
           </div>
 
-          <span className="mt-4 inline-block rounded-full border border-[#ccff00]/30 bg-[#ccff00]/10 px-3 py-0.5 font-mono text-[11px] font-bold uppercase text-[#ccff00]">
-            {"// REWARD ALLOCATED"}
+          <span className="mt-4 inline-block border-2 border-black bg-[#ccff00] px-3 py-1 font-mono text-xs font-bold uppercase text-black">
+            Reward Allocated
           </span>
 
-          <h2 className="mt-2.5 text-2xl font-black uppercase tracking-tight text-white">
+          <h2 className="mt-3 font-display text-3xl uppercase tracking-tight text-black">
             {reward.reward_name}
           </h2>
 
-          <p className="mt-2 font-mono text-xs text-neutral-300 leading-relaxed">
+          <p className="mt-2 font-sans text-sm leading-relaxed text-slate-700">
             {reward.reward_description}
           </p>
 
           {/* Voucher Code Box */}
-          <div className="mt-5 rounded-xl border-2 border-dashed border-[#ccff00]/50 bg-[#0a0b0c] p-4">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              OFFICIAL VOUCHER CODE
+          <div className="mt-5 border-4 border-black bg-[#ccff00] p-4 shadow-s4">
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-black">
+              Official Voucher Code
             </span>
-            <div className="mt-1.5 flex items-center justify-center gap-3">
-              <span className="font-mono text-2xl font-black tracking-widest text-[#ccff00] sm:text-3xl">
+            <div className="mt-2 flex items-center justify-center gap-3">
+              <span className="font-mono text-2xl font-bold tracking-widest text-black sm:text-3xl">
                 {reward.reward_code}
               </span>
               <button
+                type="button"
                 onClick={copyCode}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#16191d] text-neutral-300 hover:border-[#ccff00] hover:text-[#ccff00] active:scale-95 transition cursor-pointer"
-                title="Copy code"
+                aria-label="Copy voucher code"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center border-2 border-black bg-white text-black transition hover:bg-black hover:text-[#ccff00]"
               >
-                {copied ? <Check className="h-4 w-4 text-[#ccff00]" /> : <Copy className="h-4 w-4" />}
+                {copied ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
             </div>
-            {copied && (
-              <p className="mt-1.5 font-mono text-[11px] font-bold text-[#ccff00]">
-                COPIED TO CLIPBOARD!
-              </p>
-            )}
+            <div aria-live="polite" className="min-h-[20px]">
+              {copied && (
+                <p className="mt-1.5 font-mono text-xs font-bold uppercase text-black">
+                  Copied to clipboard!
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* Email delivery status — never claim "sent" before it is confirmed */}
-          <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#141619] p-3 font-mono text-[11px] text-neutral-300">
-            <MailCheck
-              className={`h-4 w-4 shrink-0 ${
-                reward.email_status === "sent" ? "text-[#ccff00]" : "text-amber-400"
-              }`}
-            />
+          {/* Email status */}
+          <div className="mt-4 flex items-center justify-center gap-2 border-2 border-black bg-neutral-100 p-3 font-sans text-xs font-semibold text-black">
+            <MailCheck className="h-4 w-4 shrink-0 text-black" aria-hidden="true" />
             <span>
               {reward.email_status === "sent"
                 ? "Voucher details sent to your registered email."
@@ -798,10 +843,12 @@ export function SpinWheel() {
           </div>
 
           {/* Claim Instructions */}
-          <div className="mt-4 rounded-xl border border-white/10 bg-[#141619] p-3.5 text-left font-mono text-xs text-neutral-400">
-            <span className="font-bold text-white uppercase">How to Claim:</span>
-            <p className="mt-1 leading-relaxed">{reward.redemption_instructions}</p>
-            <p className="mt-2 text-[10px] text-neutral-500">
+          <div className="mt-4 border-2 border-black bg-neutral-100 p-4 text-left text-xs text-slate-700">
+            <span className="font-mono font-bold uppercase text-black">How to Claim</span>
+            <p className="mt-1 leading-relaxed text-slate-800">
+              {reward.redemption_instructions}
+            </p>
+            <p className="mt-2 font-mono text-xs font-semibold text-slate-700">
               Valid until:{" "}
               {new Date(reward.expires_at).toLocaleDateString("en-IN", {
                 day: "numeric",
@@ -814,10 +861,10 @@ export function SpinWheel() {
           <div className="mt-6">
             <Link
               href="/"
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-black bg-[#ccff00] font-mono text-sm font-black uppercase text-black shadow-cyber hover:bg-[#d9ff33] active:translate-y-0.5 active:shadow-none transition"
+              className="flex h-12 w-full items-center justify-center gap-2 border-4 border-black bg-black font-mono text-sm font-bold uppercase text-white shadow-s4 transition hover:bg-[#ccff00] hover:text-black"
             >
-              <span>BACK TO PATHIXO HUB</span>
-              <ArrowRight className="h-4 w-4 stroke-[3]" />
+              <span>Back to Pathixo Hub</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>

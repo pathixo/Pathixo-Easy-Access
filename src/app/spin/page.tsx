@@ -1,44 +1,46 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SpinWheel } from "@/components/public/SpinWheel";
+import { siteConfig } from "@/config/site";
 import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Spin & Win Lucky Draw — Pathixo Expo 2026",
-  description: "Participate in Pathixo's exclusive expo lucky draw and win Vakxo Pro subscriptions, tech swag, and engineering vouchers.",
+  title: "Spin & Win Lucky Draw — Pathixo Showcase",
+  description:
+    "Participate in Pathixo's interactive lucky draw and claim Vakxo Pro licenses, krocPDF passes, and engineering vouchers.",
 };
 
 export default function SpinPage() {
   return (
-    <main className="relative min-h-screen bg-[#0a0b0c] text-[#f4f4f5] flex flex-col justify-between selection:bg-[#ccff00] selection:text-black">
-      {/* Background Cyber Grid / Ambient Glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(#1c222b_1px,transparent_1px)] [background-size:24px_24px] opacity-25" />
-      <div className="pointer-events-none fixed -top-28 left-1/2 -translate-x-1/2 h-96 w-96 rounded-full bg-[#ccff00]/5 blur-[140px]" />
-
-      {/* Top Cyber HUD Navigation matching CyberPortal */}
-      <header className="relative z-10 border-b border-white/10 bg-[#0e1013]/90 backdrop-blur-md px-4 py-3 sm:px-6 shrink-0">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+    <div className="flex min-h-screen flex-col justify-between bg-[#121212] bg-vakxo-grid text-white">
+      {/* Floating Glassmorphic Hover Header matching vakxo.pathixo.com */}
+      <header className="sticky top-3 z-30 shrink-0 px-3 sm:px-6">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-4 border-black bg-white/90 px-3.5 py-2.5 text-black shadow-s4 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/95 sm:px-5 sm:shadow-sb">
           <Link
             href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#141619] px-3 font-mono text-xs font-bold uppercase text-neutral-300 transition hover:border-[#ccff00] hover:text-[#ccff00]"
+            className="inline-flex min-h-[44px] items-center gap-2 border-2 border-black bg-[#ccff00] px-4 font-mono text-xs font-bold uppercase tracking-wider text-black shadow-s4 transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back</span>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Hub</span>
           </Link>
+
+          <span className="border-2 border-black bg-black px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#ccff00]">
+            {siteConfig.expo.eventName}
+          </span>
         </div>
       </header>
 
-      {/* Centered Arena on Mobile & Desktop */}
-      <div className="relative z-10 flex-1 flex items-center justify-center p-3 sm:p-6 my-auto">
+      {/* Centered Arena */}
+      <main className="my-auto flex flex-1 items-center justify-center p-4 sm:p-6">
         <SpinWheel />
-      </div>
+      </main>
 
-      {/* Subtle footer */}
-      <footer className="relative z-10 border-t border-neutral-900 py-3 text-center shrink-0">
-        <p className="font-mono text-[10px] text-neutral-500">
-          © 2026 PATHIXO PRIVATE LIMITED • Deterministically Verified Outcomes
+      {/* Pure Black Footer */}
+      <footer className="shrink-0 border-t-4 border-black bg-black px-4 py-4 text-center">
+        <p className="font-mono text-xs text-neutral-300">
+          © 2026 {siteConfig.company.legalName} • Server-Verified Lucky Draw
         </p>
       </footer>
-    </main>
+    </div>
   );
 }

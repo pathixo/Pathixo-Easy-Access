@@ -2,12 +2,13 @@ import { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Pathixo — Expo Platform",
+    name: "Pathixo — Event Showcase Platform",
     short_name: "Pathixo",
-    description: "Pathixo builds proprietary AI products and engineers custom software solutions for visionary businesses.",
+    description:
+      "Pathixo builds proprietary AI products and engineers custom software solutions for visionary businesses.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a0b0c",
+    background_color: "#121212",
     theme_color: "#ccff00",
     icons: [
       {

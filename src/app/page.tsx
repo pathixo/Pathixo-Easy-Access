@@ -1,12 +1,15 @@
 import { CyberPortal } from "@/components/public/CyberPortal";
+import { getActiveProducts } from "@/lib/products";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Pathixo • Official Expo Portal 2026",
+  title: "Pathixo — Official Event & Product Hub",
   description:
-    "Welcome to Pathixo. Explore our official website, Vakxo voice-native autonomous dev agent, and krocPDF.",
+    "Explore Pathixo platforms, Vakxo voice-native AI dev agent, krocPDF private document suite, and participate in our Spin & Win lucky draw.",
 };
 
-export default function HomePage() {
-  return <CyberPortal />;
+export default async function HomePage() {
+  const products = await getActiveProducts();
+  return <CyberPortal products={products} />;
 }
-

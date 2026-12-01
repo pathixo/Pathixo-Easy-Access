@@ -83,15 +83,11 @@ When visitors, students, and prospective clients approach the Pathixo exhibition
 ## 4. Feature Specifications
 
 ### 4.1 Mobile-First UI & Link Directory
-* **Viewport Standards:** Native optimization for 360px, 390px, and 414px mobile viewports. On desktop viewports ($\ge 1024\text{px}$), the UI renders as an expansive dual-column cyber command portal.
-* **High-Contrast Touch Buttons:**
-  * Minimum touch target height: 56px.
-  * Tactile micro-interactions: Active scale down (`0.98`), luminous border glows, electric lime (`#ccff00`) and amber accents.
-* **Direct Navigation Links:**
-  * **Main Website:** `https://pathixo.com/`
-  * **Vakxo Platform:** `https://vakxo.pathixo.com/` (Voice-Native Autonomous AI Dev Agent)
-  * **krocPDF App:** `https://www.krocpdf.app` (Private On-Device Document Suite)
-  * **Lucky Draw / Spin:** `/spin` or via the interactive `FloatingSpinBot` widget.
+* **Viewport Standards:** Native optimization for 360px, 390px, and 414px mobile viewports as well as tablet/desktop booth displays.
+* **Vakxo-Synced Neo-Brutalist Theme:** High-contrast architectural bands (`#121212` charcoal, `#ffffff` crisp white, `#ccff00` flat Volt, `#000000` solid dividers & zero-blur offset shadows) using `Ranchers`, `Space Mono`, and `Plus Jakarta Sans` in direct sync with `vakxo.pathixo.com`.
+* **WCAG 2.2 Ergonomics:** Minimum `44px–48px` tap targets, `16px` form inputs (preventing iOS auto-zoom), `focus-visible` keyboard outlines, and `prefers-reduced-motion` support.
+* **Dynamic Navigation & Product Cards:**
+  * Active showcase platforms loaded directly from the Supabase `products` table (**Vakxo**, **krocPDF**, **Custom Product Engineering**) plus direct corporate site access (`https://pathixo.com/`), **Book Demo / Project Inquiry**, and **Spin & Win** (`/spin`).
 
 ### 4.2 Pre-Spin Lead Capture Gate (Visitor Pass Modal)
 * **Mandatory Entry Verification:** To spin the wheel and claim discounts, the user must register their details.

@@ -3,29 +3,77 @@
 @tailwind utilities;
 
 :root {
-  --background: #0a0b0c;
-  --foreground: #f4f4f5;
+  --color-dark: #121212;
+  --color-volt: #ccff00;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-grey: #475569;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--color-white);
+  background-color: var(--color-dark);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
-/* Custom cyber scrollbar for mobile touch container */
+/* Signature Vakxo subtle architectural hero grid */
+.bg-vakxo-grid {
+  background-image:
+    linear-gradient(rgba(204, 255, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(204, 255, 0, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Signature Vakxo white stroke display accent */
+.text-stroke-white {
+  color: transparent;
+  -webkit-text-stroke: 2px #ffffff;
+  text-shadow: 4px 4px 0 #000000;
+}
+
+@media (min-width: 640px) {
+  .text-stroke-white {
+    -webkit-text-stroke: 3px #ffffff;
+  }
+}
+
+/* WCAG 2.2 dual-contrast focus ring visible on dark, white, and volt surfaces */
+:focus-visible {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #ccff00;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0b0c;
+  background: #121212;
 }
 ::-webkit-scrollbar-thumb {
-  background: #252a31;
-  border-radius: 3px;
+  background: #333333;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #ccff00;
